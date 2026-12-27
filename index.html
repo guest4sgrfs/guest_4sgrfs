@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Hollow Purple — Camera Technique Experience</title>
+  <meta name="description" content="Channel Gojo Satoru's Cursed Technique Lapse: Blue, Reversal: Red, and Hollow Technique: Purple live with your webcam and real-time hand tracking." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='g' cx='50%25' cy='50%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%23ffffff'/%3E%3Cstop offset='40%25' stop-color='%23d07eff'/%3E%3Cstop offset='100%25' stop-color='%232e005e'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23050508'/%3E%3Ccircle cx='32' cy='32' r='22' fill='url(%23g)'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Inter:wght@400;500;600&family=Noto+Serif+JP:wght@500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main id="app" class="app" aria-label="Hollow Purple Camera Experience">
+    <!-- Hidden source video element fed into MediaPipe and drawn onto composite canvas -->
+    <video id="cameraVideo" playsinline autoplay muted class="visually-hidden"></video>
+
+    <!-- Full-viewport composite rendering canvas (camera + cursed aura + VFX + impact frames) -->
+    <canvas id="sceneCanvas" class="scene-canvas" aria-label="Live Hollow Purple visual canvas"></canvas>
+
+    <!-- Subtle anime impact vignette overlay -->
+    <div id="recordingDot" class="recording-badge hidden" role="status" aria-live="polite">
+      <span class="rec-pulse" aria-hidden="true"></span>
+      <span id="recordingTime">REC 00:00</span>
+    </div>
+
+    <!-- Top minimal HUD (shown while active) -->
+    <header id="hudTop" class="hud-top hidden">
+      <div class="technique-status" role="status" aria-live="polite">
+        <span id="stateDot" class="state-dot idle" aria-hidden="true"></span>
+        <span id="stateKanji" class="state-kanji" lang="ja">無</span>
+        <span id="stateLabel" class="state-label">STANDBY</span>
+      </div>
+
+      <nav class="hud-actions" aria-label="Experience controls">
+        <button id="btnMirror" class="icon-btn" type="button" title="Toggle mirror camera" aria-label="Toggle mirror camera" aria-pressed="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v18" stroke-dasharray="2 2" />
+            <path d="M8 7l-5 5 5 5V7z" />
+            <path d="M16 7l5 5-5 5V7z" />
+          </svg>
+        </button>
+
+        <button id="btnAudio" class="icon-btn" type="button" title="Toggle sound effects" aria-label="Toggle sound effects" aria-pressed="true">
+          <svg id="iconAudioOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5L6 9H2v6h4l5 4V5z" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+          </svg>
+          <svg id="iconAudioOff" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5L6 9H2v6h4l5 4V5z" />
+            <line x1="23" y1="9" x2="17" y2="15" />
+            <line x1="17" y1="9" x2="23" y2="15" />
+          </svg>
+        </button>
+
+        <button id="btnSkeleton" class="icon-btn" type="button" title="Toggle hand tracking overlay" aria-label="Toggle hand tracking overlay" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
+            <circle cx="12" cy="12" r="9" opacity="0.45" />
+          </svg>
+        </button>
+
+        <button id="btnSnapshot" class="icon-btn" type="button" title="Save snapshot (S)" aria-label="Save snapshot">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+            <circle cx="12" cy="13" r="4" />
+          </svg>
+        </button>
+
+        <button id="btnRecord" class="icon-btn" type="button" title="Record video clip" aria-label="Record video clip" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="6" width="14" height="12" rx="2" />
+            <path d="M22 8l-6 4 6 4V8z" />
+          </svg>
+        </button>
+
+        <button id="btnHelp" class="icon-btn" type="button" title="Gesture guide" aria-label="Open gesture guide">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+        </button>
+
+        <button id="btnExitMode" class="icon-btn" type="button" title="Switch camera / mode" aria-label="Return to start screen">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </nav>
+    </header>
+
+    <!-- Bottom interactive cue & manual trigger bar -->
+    <footer id="hudBottom" class="hud-bottom hidden">
+      <div id="gestureHint" class="gesture-hint">
+        <span class="cue cue-blue"><strong lang="ja">蒼</strong> Left Hand (Pinch / Fist → Pull)</span>
+        <span class="cue-sep" aria-hidden="true">·</span>
+        <span class="cue cue-red"><strong lang="ja">赫</strong> Right Hand (Point / Push → Blast)</span>
+        <span class="cue-sep" aria-hidden="true">·</span>
+        <span class="cue cue-purple"><strong lang="ja">茈</strong> Bring Together → Purple</span>
+      </div>
+
+      <div id="manualControls" class="manual-controls" aria-label="Manual technique controls">
+        <button id="btnTriggerBlue" class="tech-btn blue" type="button" title="Toggle Blue orb (B)">
+          <span lang="ja">蒼</span> Blue
+        </button>
+        <button id="btnFireBlue" class="tech-btn blue subtle" type="button" title="Maximum Output: Blue vortex pull (1)">
+          Pull
+        </button>
+        <button id="btnTriggerRed" class="tech-btn red" type="button" title="Toggle Red orb (R)">
+          <span lang="ja">赫</span> Red
+        </button>
+        <button id="btnFireRed" class="tech-btn red subtle" type="button" title="Reversal: Red repulsion blast (2)">
+          Blast
+        </button>
+        <button id="btnTriggerMerge" class="tech-btn merge" type="button" title="Merge Blue & Red (M)">
+          Merge
+        </button>
+        <button id="btnTriggerPurple" class="tech-btn purple" type="button" title="Unleash Hollow Purple (Space)">
+          <span lang="ja">茈</span> Fire Purple
+        </button>
+      </div>
+    </footer>
+
+    <!-- Toast notification -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- Landing / Entry Overlay -->
+    <section id="startOverlay" class="start-overlay" aria-labelledby="appTitle">
+      <div class="start-backdrop" aria-hidden="true"></div>
+      <div class="start-content">
+        <p class="eyebrow-jp" lang="ja">虚式「茈」</p>
+        <h1 id="appTitle" class="title">HOLLOW PURPLE</h1>
+        <p class="subtitle">
+          Raise both hands to your camera to channel <strong>Lapse: Blue</strong> and <strong>Reversal: Red</strong>, collide them to merge imaginary mass, and unleash <strong>Hollow Purple</strong>.
+        </p>
+
+        <div class="start-actions">
+          <button id="btnStartCamera" class="primary-cta" type="button">
+            <span>Enable Camera</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M23 7l-7 5 7 5V7z" />
+              <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+            </svg>
+          </button>
+          <button id="btnStartInteractive" class="secondary-cta" type="button">
+            Try Interactive Mode
+          </button>
+        </div>
+
+        <p id="statusNotice" class="status-notice" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <!-- Loading Overlay (for MediaPipe model initialization) -->
+    <div id="loadingOverlay" class="loading-overlay hidden" role="status" aria-live="polite">
+      <div class="loader-ring" aria-hidden="true"></div>
+      <p id="loadingText" class="loading-text">Initializing hand tracking...</p>
+    </div>
+
+    <!-- Gesture Guide Modal -->
+    <dialog id="helpDialog" class="help-dialog" aria-labelledby="helpTitle">
+      <div class="help-card">
+        <div class="help-header">
+          <div>
+            <p class="help-eyebrow" lang="ja">操作ガイド</p>
+            <h2 id="helpTitle">How to Unleash Hollow Purple</h2>
+          </div>
+          <button id="btnCloseHelp" class="icon-btn" type="button" aria-label="Close gesture guide">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+
+        <ol class="guide-steps">
+          <li>
+            <span class="step-badge blue" lang="ja">蒼</span>
+            <div>
+              <strong>Left Hand — Lapse: Blue (Individual)</strong>
+              <p>Show your left hand to summon Blue. Move it to drag gravity sparks, then <strong>pinch, make a fist, or thrust forward</strong> to unleash a Maximum Output vortex pull.</p>
+            </div>
+          </li>
+          <li>
+            <span class="step-badge red" lang="ja">赫</span>
+            <div>
+              <strong>Right Hand — Reversal: Red (Individual)</strong>
+              <p>Show your right hand to ignite Red. <strong>Point your index finger, flick your hand, or push toward the camera</strong> to fire a directional repulsion blast.</p>
+            </div>
+          </li>
+          <li>
+            <span class="step-badge purple" lang="ja">茈</span>
+            <div>
+              <strong>Merge &amp; Thrust Forward</strong>
+              <p>Bring both hands close together until Blue and Red spiral into a violet singularity. Push forward toward the camera—or spread them rapidly—to detonate Hollow Purple.</p>
+            </div>
+          </li>
+        </ol>
+
+        <div class="shortcut-row">
+          <span class="shortcut"><kbd>B</kbd> Blue Orb</span>
+          <span class="shortcut"><kbd>1</kbd> Blue Pull</span>
+          <span class="shortcut"><kbd>R</kbd> Red Orb</span>
+          <span class="shortcut"><kbd>2</kbd> Red Blast</span>
+          <span class="shortcut"><kbd>M</kbd> Merge</span>
+          <span class="shortcut"><kbd>Space</kbd> Purple</span>
+          <span class="shortcut"><kbd>S</kbd> Snapshot</span>
+        </div>
+
+        <p class="help-note">
+          Camera processing runs entirely in your browser. Nothing is uploaded to a server.
+        </p>
+      </div>
+    </dialog>
+  </main>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

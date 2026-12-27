@@ -1,0 +1,439 @@
+/**
+ * Procedural Web Audio API synthesizer for Gojo Satoru's Limitless techniques.
+ * No external audio files required — runs completely offline.
+ */
+export class CursedAudioEngine {
+  constructor() {
+    this.ctx = null;
+    this.master = null;
+    this.enabled = true;
+    this.initialized = false;
+
+    // Continuous nodes
+    this.blueGain = null;
+    this.blueOsc = null;
+    this.blueLfo = null;
+
+    this.redGain = null;
+    this.redOsc = null;
+    this.redFilter = null;
+
+    this.mergeGain = null;
+    this.mergeOscA = null;
+    this.mergeOscB = null;
+    this.mergeFilter = null;
+
+    this.noiseBuffer = null;
+  }
+
+  unlock() {
+    if (this.initialized) {
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      return;
+    }
+
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+
+    this.ctx = new AudioCtx();
+    this.master = this.ctx.createGain();
+    this.master.gain.value = this.enabled ? 0.55 : 0;
+
+    // Gentle limiter/compressor so stacked harmonics + Purple detonation never clip harshly
+    const compressor = this.ctx.createDynamicsCompressor();
+    compressor.threshold.value = -10;
+    compressor.knee.value = 18;
+    compressor.ratio.value = 8;
+    compressor.attack.value = 0.004;
+    compressor.release.value = 0.16;
+
+    this.master.connect(compressor);
+    compressor.connect(this.ctx.destination);
+
+    this.noiseBuffer = this._createNoiseBuffer(2.5);
+    this._setupContinuousLayers();
+    this.initialized = true;
+  }
+
+  _createNoiseBuffer(seconds) {
+    const sampleRate = this.ctx.sampleRate;
+    const length = Math.floor(sampleRate * seconds);
+    const buffer = this.ctx.createBuffer(1, length, sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    return buffer;
+  }
+
+  _setupContinuousLayers() {
+    const now = this.ctx.currentTime;
+
+    // LAPSE: BLUE — deep swirling gravitational hum
+    this.blueOsc = this.ctx.createOscillator();
+    this.blueOsc.type = 'sine';
+    this.blueOsc.frequency.setValueAtTime(92, now);
+
+    const blueHarmonic = this.ctx.createOscillator();
+    blueHarmonic.type = 'triangle';
+    blueHarmonic.frequency.setValueAtTime(184, now);
+
+    const blueHarmonicGain = this.ctx.createGain();
+    blueHarmonicGain.gain.value = 0.28;
+
+    this.blueLfo = this.ctx.createOscillator();
+    this.blueLfo.type = 'sine';
+    this.blueLfo.frequency.value = 4.2;
+    const lfoDepth = this.ctx.createGain();
+    lfoDepth.gain.value = 6.5;
+    this.blueLfo.connect(lfoDepth);
+    lfoDepth.connect(this.blueOsc.frequency);
+
+    const blueFilter = this.ctx.createBiquadFilter();
+    blueFilter.type = 'lowpass';
+    blueFilter.frequency.value = 420;
+
+    this.blueGain = this.ctx.createGain();
+    this.blueGain.gain.value = 0;
+
+    this.blueOsc.connect(blueFilter);
+    blueHarmonic.connect(blueHarmonicGain);
+    blueHarmonicGain.connect(blueFilter);
+    blueFilter.connect(this.blueGain);
+    this.blueGain.connect(this.master);
+
+    this.blueOsc.start(now);
+    blueHarmonic.start(now);
+    this.blueLfo.start(now);
+
+    // REVERSAL: RED — sharp crackling repulsion resonance
+    this.redOsc = this.ctx.createOscillator();
+    this.redOsc.type = 'sawtooth';
+    this.redOsc.frequency.setValueAtTime(138, now);
+
+    this.redFilter = this.ctx.createBiquadFilter();
+    this.redFilter.type = 'bandpass';
+    this.redFilter.frequency.value = 520;
+    this.redFilter.Q.value = 2.8;
+
+    const redSub = this.ctx.createOscillator();
+    redSub.type = 'sine';
+    redSub.frequency.setValueAtTime(69, now);
+    const redSubGain = this.ctx.createGain();
+    redSubGain.gain.value = 0.55;
+
+    this.redGain = this.ctx.createGain();
+    this.redGain.gain.value = 0;
+
+    this.redOsc.connect(this.redFilter);
+    this.redFilter.connect(this.redGain);
+    redSub.connect(redSubGain);
+    redSubGain.connect(this.redGain);
+    this.redGain.connect(this.master);
+
+    this.redOsc.start(now);
+    redSub.start(now);
+
+    // MERGE CONVERGENCE — rising harmonic turbine
+    this.mergeOscA = this.ctx.createOscillator();
+    this.mergeOscA.type = 'sawtooth';
+    this.mergeOscA.frequency.setValueAtTime(110, now);
+
+    this.mergeOscB = this.ctx.createOscillator();
+    this.mergeOscB.type = 'triangle';
+    this.mergeOscB.frequency.setValueAtTime(165, now);
+
+    this.mergeFilter = this.ctx.createBiquadFilter();
+    this.mergeFilter.type = 'lowpass';
+    this.mergeFilter.frequency.value = 340;
+    this.mergeFilter.Q.value = 6.5;
+
+    this.mergeGain = this.ctx.createGain();
+    this.mergeGain.gain.value = 0;
+
+    this.mergeOscA.connect(this.mergeFilter);
+    this.mergeOscB.connect(this.mergeFilter);
+    this.mergeFilter.connect(this.mergeGain);
+    this.mergeGain.connect(this.master);
+
+    this.mergeOscA.start(now);
+    this.mergeOscB.start(now);
+  }
+
+  setEnabled(enabled) {
+    this.enabled = enabled;
+    if (this.master && this.ctx) {
+      const now = this.ctx.currentTime;
+      this.master.gain.setTargetAtTime(enabled ? 0.55 : 0, now, 0.05);
+    }
+  }
+
+  /**
+   * Updates continuous sound layers every frame.
+   */
+  update({ blueLevel = 0, redLevel = 0, mergeCharge = 0, purpleActive = false }) {
+    if (!this.initialized || !this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+
+    const blueTarget = purpleActive ? 0.06 : Math.min(0.24, blueLevel * 0.22);
+    const redTarget = purpleActive ? 0.06 : Math.min(0.22, redLevel * 0.20);
+    const mergeTarget = purpleActive ? 0.14 : Math.min(0.32, mergeCharge * 0.30);
+
+    this.blueGain.gain.setTargetAtTime(blueTarget, now, 0.08);
+    this.blueOsc.frequency.setTargetAtTime(88 + blueLevel * 32 + mergeCharge * 60, now, 0.08);
+
+    this.redGain.gain.setTargetAtTime(redTarget, now, 0.08);
+    this.redOsc.frequency.setTargetAtTime(136 + redLevel * 38 + mergeCharge * 85, now, 0.08);
+    this.redFilter.frequency.setTargetAtTime(480 + redLevel * 520 + mergeCharge * 950, now, 0.08);
+
+    this.mergeGain.gain.setTargetAtTime(mergeTarget, now, 0.06);
+    this.mergeOscA.frequency.setTargetAtTime(110 + mergeCharge * 240, now, 0.06);
+    this.mergeOscB.frequency.setTargetAtTime(165 + mergeCharge * 360, now, 0.06);
+    this.mergeFilter.frequency.setTargetAtTime(320 + mergeCharge * 2800, now, 0.06);
+  }
+
+  playOrbIgnite(type) {
+    if (!this.initialized || !this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type === 'blue' ? 'sine' : 'triangle';
+
+    if (type === 'blue') {
+      osc.frequency.setValueAtTime(160, now);
+      osc.frequency.exponentialRampToValueAtTime(420, now + 0.18);
+    } else {
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(190, now + 0.22);
+    }
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.18, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+
+    osc.connect(gain);
+    gain.connect(this.master);
+    osc.start(now);
+    osc.stop(now + 0.28);
+  }
+
+  playCrack(intensity = 0.6) {
+    if (!this.initialized || !this.ctx || !this.enabled || !this.noiseBuffer) return;
+    const now = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1800 + Math.random() * 1400, now);
+    filter.Q.value = 3.5;
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.12 * intensity, now + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.master);
+    src.start(now, Math.random() * 1.2, 0.1);
+  }
+
+  playBluePull() {
+    if (!this.initialized || !this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+
+    // Deep inward gravitational collapse sweep
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(280, now);
+    osc.frequency.exponentialRampToValueAtTime(48, now + 0.55);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.45, now + 0.08);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+    osc.connect(gain);
+    gain.connect(this.master);
+    osc.start(now);
+    osc.stop(now + 0.76);
+
+    // Swirling filtered suction noise
+    if (this.noiseBuffer) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.Q.value = 3.2;
+      filter.frequency.setValueAtTime(1400, now);
+      filter.frequency.exponentialRampToValueAtTime(160, now + 0.62);
+
+      const nGain = this.ctx.createGain();
+      nGain.gain.setValueAtTime(0.001, now);
+      nGain.gain.linearRampToValueAtTime(0.28, now + 0.14);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.68);
+      src.connect(filter);
+      filter.connect(nGain);
+      nGain.connect(this.master);
+      src.start(now, 0, 0.72);
+    }
+
+    // Crystalline azure overtone ring
+    const chime = this.ctx.createOscillator();
+    const chimeGain = this.ctx.createGain();
+    chime.type = 'triangle';
+    chime.frequency.setValueAtTime(523.25, now);
+    chime.frequency.exponentialRampToValueAtTime(261.63, now + 0.58);
+    chimeGain.gain.setValueAtTime(0.001, now);
+    chimeGain.gain.linearRampToValueAtTime(0.11, now + 0.05);
+    chimeGain.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+    chime.connect(chimeGain);
+    chimeGain.connect(this.master);
+    chime.start(now);
+    chime.stop(now + 0.65);
+  }
+
+  playRedBlast() {
+    if (!this.initialized || !this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+
+    // Punchy explosive crimson repulsion thump
+    const sub = this.ctx.createOscillator();
+    const subGain = this.ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(210, now);
+    sub.frequency.exponentialRampToValueAtTime(38, now + 0.42);
+    subGain.gain.setValueAtTime(0.001, now);
+    subGain.gain.linearRampToValueAtTime(0.68, now + 0.008);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
+    sub.connect(subGain);
+    subGain.connect(this.master);
+    sub.start(now);
+    sub.stop(now + 0.56);
+
+    // Sharp sawtooth plasma snap
+    const snap = this.ctx.createOscillator();
+    const snapFilter = this.ctx.createBiquadFilter();
+    const snapGain = this.ctx.createGain();
+    snap.type = 'sawtooth';
+    snap.frequency.setValueAtTime(420, now);
+    snap.frequency.exponentialRampToValueAtTime(110, now + 0.25);
+    snapFilter.type = 'bandpass';
+    snapFilter.frequency.setValueAtTime(1800, now);
+    snapFilter.frequency.exponentialRampToValueAtTime(380, now + 0.3);
+    snapGain.gain.setValueAtTime(0.001, now);
+    snapGain.gain.linearRampToValueAtTime(0.24, now + 0.006);
+    snapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+    snap.connect(snapFilter);
+    snapFilter.connect(snapGain);
+    snapGain.connect(this.master);
+    snap.start(now);
+    snap.stop(now + 0.36);
+
+    // Shockwave roar tail
+    if (this.noiseBuffer) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(4200, now);
+      filter.frequency.exponentialRampToValueAtTime(220, now + 0.58);
+      const nGain = this.ctx.createGain();
+      nGain.gain.setValueAtTime(0.001, now);
+      nGain.gain.linearRampToValueAtTime(0.42, now + 0.01);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+      src.connect(filter);
+      filter.connect(nGain);
+      nGain.connect(this.master);
+      src.start(now, 0, 0.65);
+    }
+  }
+
+  /**
+   * Signature Hollow Technique: Purple detonation sequence.
+   * Brief silence/vacuum suck-in followed by sub-bass shockwave boom & crystalline void trail.
+   */
+  playHollowPurpleBlast() {
+    if (!this.initialized || !this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+
+    // 1. Vacuum implosion sweep (0 -> 0.09s)
+    const suck = this.ctx.createOscillator();
+    const suckGain = this.ctx.createGain();
+    suck.type = 'sine';
+    suck.frequency.setValueAtTime(620, now);
+    suck.frequency.exponentialRampToValueAtTime(60, now + 0.09);
+    suckGain.gain.setValueAtTime(0.001, now);
+    suckGain.gain.linearRampToValueAtTime(0.32, now + 0.05);
+    suckGain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+    suck.connect(suckGain);
+    suckGain.connect(this.master);
+    suck.start(now);
+    suck.stop(now + 0.11);
+
+    // 2. Massive sub-bass impact drop (starts right on impact frame at +0.08s)
+    const boomStart = now + 0.08;
+    const sub = this.ctx.createOscillator();
+    const subGain = this.ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(145, boomStart);
+    sub.frequency.exponentialRampToValueAtTime(32, boomStart + 0.65);
+    sub.frequency.exponentialRampToValueAtTime(22, boomStart + 1.8);
+    subGain.gain.setValueAtTime(0.001, boomStart);
+    subGain.gain.linearRampToValueAtTime(0.95, boomStart + 0.012);
+    subGain.gain.exponentialRampToValueAtTime(0.001, boomStart + 1.9);
+    sub.connect(subGain);
+    subGain.connect(this.master);
+    sub.start(boomStart);
+    sub.stop(boomStart + 1.95);
+
+    // 3. Shockwave noise roar
+    if (this.noiseBuffer) {
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = this.noiseBuffer;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(3600, boomStart);
+      filter.frequency.exponentialRampToValueAtTime(160, boomStart + 1.6);
+
+      const nGain = this.ctx.createGain();
+      nGain.gain.setValueAtTime(0.001, boomStart);
+      nGain.gain.linearRampToValueAtTime(0.58, boomStart + 0.018);
+      nGain.gain.exponentialRampToValueAtTime(0.001, boomStart + 1.75);
+
+      noise.connect(filter);
+      filter.connect(nGain);
+      nGain.connect(this.master);
+      noise.start(boomStart, 0, 1.85);
+    }
+
+    // 4. Shimmering imaginary mass chord (fifth + octave)
+    const freqs = [220, 330, 440, 659.25];
+    freqs.forEach((f, idx) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = idx % 2 === 0 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(f, boomStart);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.94, boomStart + 1.65);
+
+      gain.gain.setValueAtTime(0.001, boomStart);
+      gain.gain.linearRampToValueAtTime(0.095 / (idx * 0.45 + 1), boomStart + 0.06);
+      gain.gain.exponentialRampToValueAtTime(0.001, boomStart + 1.7);
+
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(boomStart);
+      osc.stop(boomStart + 1.75);
+    });
+  }
+
+  dispose() {
+    if (this.ctx) {
+      this.ctx.close().catch(() => {});
+      this.ctx = null;
+    }
+    this.initialized = false;
+  }
+}

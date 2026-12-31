@@ -1,8 +1,10 @@
 import { HAND_CONNECTIONS } from './tracker.js';
+import { JJKTechniqueEffects } from './effects.js';
 
 /**
  * High-craft Canvas2D VFX engine for Cursed Technique Lapse: Blue (蒼),
- * Reversal: Red (赫), Merge Convergence, and Hollow Technique: Purple (茈).
+ * Reversal: Red (赫), Merge Convergence, Hollow Technique: Purple (茈),
+ * and signature powers/Domain Expansions across major JJK characters.
  */
 export class HollowPurpleVFX {
   constructor() {
@@ -21,6 +23,7 @@ export class HollowPurpleVFX {
 
     // Active expanding purple sphere state
     this.blast = null;
+    this.fx = new JJKTechniqueEffects(this);
 
     // Pre-rendered glow sprites for fast additive blending at 60fps
     this.sprites = {
@@ -366,7 +369,7 @@ export class HollowPurpleVFX {
     this.bolts.push({ pts, color, life: 0, maxLife: 0.1 + Math.random() * 0.08 });
   }
 
-  update(dt, state) {
+  update(dt, state, width = window.innerWidth, height = window.innerHeight) {
     this.time += dt;
     this.shakeAmount *= Math.pow(0.015, dt);
     if (this.shakeAmount < 0.2) this.shakeAmount = 0;
@@ -375,6 +378,7 @@ export class HollowPurpleVFX {
     if (this.impactFrameTimer > 0) {
       this.impactFrameTimer = Math.max(0, this.impactFrameTimer - dt);
     }
+    this.fx.update(dt, width, height, state.midPos || state.bluePos || state.redPos);
 
     // Target ambient darkness based on active technique
     let targetDark = 0;
@@ -616,6 +620,9 @@ export class HollowPurpleVFX {
       ctx.fillRect(-40, -40, width + 80, height + 80);
     }
 
+    // 2b. Persistent Domain Expansion background layers
+    this.fx.renderBackgroundDomain(ctx, width, height, this.time);
+
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
     if (state.bluePos && state.blueLevel > 0.02) {
@@ -744,7 +751,10 @@ export class HollowPurpleVFX {
       ctx.restore();
     }
 
-    // 11. Brush Kanji Imprints (蒼 / 赫 / 茈)
+    // 10b. Character signature foreground VFX (slashes, beams, Mahoraga wheel, Uzumaki, Black Flash)
+    this.fx.renderForeground(ctx, width, height, this.time);
+
+    // 11. Brush Kanji Imprints (蒼 / 赫 / 茈 / etc.)
     for (const k of this.kanjiFlashes) {
       const t = k.life / k.maxLife;
       const scale = 0.8 + t * 0.45;

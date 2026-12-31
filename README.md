@@ -1,27 +1,33 @@
-# Hollow Purple — Camera Technique Experience
+# JJK Cursed Technique Camera
 
-Channel Gojo Satoru's **Cursed Technique Lapse: Blue (蒼)**, **Cursed Technique Reversal: Red (赫)**, and **Hollow Technique: Purple (茈)** live in your browser using your webcam and real-time two-hand tracking.
+Use your phone or laptop camera with real-time two-hand tracking to unleash iconic techniques and Domain Expansions from **8 major Jujutsu Kaisen characters**.
 
-All video processing runs locally on your device—nothing is uploaded to a server.
+All video processing runs locally in your browser—nothing is uploaded to a server.
 
-## Techniques & Gestures
+## Playable Characters & Powers
 
-| Technique | Camera Hand Gesture | Manual / Keyboard |
+| Character | Signature Powers | Domain Expansion |
 | --- | --- | --- |
-| **Lapse: Blue (蒼)** | Show your **left hand** (viewer's left) to summon the azure gravity orb. | `B` or **蒼 Blue** button |
-| **Maximum Output: Blue (Pull)** | **Pinch**, make a **fist**, or **thrust** your left hand forward to unleash an inward gravitational vortex. | `1` / `Q`, **Pull** button, or flick Blue orb |
-| **Reversal: Red (赫)** | Show your **right hand** (viewer's right) to ignite the crimson repulsion orb. | `R` or **赫 Red** button |
-| **Reversal: Red (Blast)** | **Point** your index finger, **flick**, or **push** your right hand toward the camera to fire a directional repulsion blast. | `2` / `E`, **Blast** button, or flick Red orb |
-| **Merge → Hollow Purple (茈)** | Bring **both hands close together** until Blue and Red spiral into a violet singularity, then **thrust forward** or spread apart to detonate. | `M` to merge, `Space` or **茈 Fire Purple** |
+| **Gojo Satoru (`五条 悟`)** | Lapse: Blue (`蒼`), Max Output Pull, Reversal: Red (`赫`), Blast, Hollow Purple (`茈`) | Unlimited Void (`無量空処`) |
+| **Ryomen Sukuna (`両面宿儺`)** | Dismantle (`解`), Cleave (`捌`), Fuga — Furnace Open (`開`) | Malevolent Shrine (`伏魔御廚子`) |
+| **Yuji Itadori (`虎杖 悠仁`)** | Divergent Fist (`径`), Soul Barrage (`連`), Black Flash (`黒閃`) | Hometown Horizon (`心象領域`) |
+| **Megumi Fushiguro (`伏黒 恵`)** | Divine Dogs (`玉犬`), Nue Lightning (`鵺`), Mahoraga's Wheel (`魔`) | Chimera Shadow Garden (`嵌合暗翳庭`) |
+| **Yuta Okkotsu (`乙骨 憂太`)** | Rika Aura (`里香`), Cursed Speech (`止まれ`), Pure Love Beam (`純愛`) | Authentic Mutual Love (`真贋相愛`) |
+| **Suguru Geto (`夏油 傑`)** | Cursed Spirit Swarm (`呪`), Maximum: Uzumaki (`渦巻`) | Womb Profusion (`胎蔵遍野`) |
+| **Choso (`脹相`)** | Supernova (`超新星`), Piercing Blood (`穿血`) | Flowing Red Scale (`赫鱗躍動`) |
+| **Kento Nanami (`七海 建人`)** | 7:3 Ratio Mark (`七`), Ratio Critical (`十劃`), Collapse (`瓦落瓦落`) | Overtime (`時間外労働`) |
 
-Additional shortcuts: `S` saves a PNG snapshot of the current frame, and the top-right video icon records a `.webm` clip directly from the canvas.
+## Controls
+- **Camera gestures:** Raise/swipe/pinch/point/fist/thrust your hands, bring both hands together for ultimates, or throw a two-finger sign for Domain Expansion.
+- **Touch / Mouse:** Tap any button, swipe directly on the camera feed to slash/blast/mark, or drag Gojo's Blue & Red orbs together.
+- **Mobile Camera Flip:** Use the top-right flip icon to switch between front and rear cameras.
+- **Keyboard:** `[` / `]` switch characters · `1` / `2` character skills · `Space` ultimate · `D` Domain Expansion · `S` snapshot.
 
-## Run Locally
+## Live Demo & Local Run
+Hosted via GitHub Pages (HTTPS required for phone cameras):  
+https://guest4sgrfs.github.io/guest_4sgrfs/
 
-Because webcam access (`getUserMedia`) and ES modules require `http://localhost` or `https://`, serve the directory with any static server:
-
+Or run locally:
 ```bash
 python3 -m http.server 8000
 ```
-
-Then open `http://localhost:8000` in Chrome, Edge, Firefox, or Safari.
